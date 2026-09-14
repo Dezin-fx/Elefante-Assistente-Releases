@@ -39,10 +39,10 @@
       "depends": ["ai-prompts", "ai-parser"]
     },
     "ui": {
-      "file": "modules/ui/ui.v1.0.61.js",
-      "version": "1.0.61",
+      "file": "modules/ui/ui.v1.0.62.js",
+      "version": "1.0.62",
       "hash": "sha256-placeholder",
-      "depends": ["ui-styles", "ui-icons"]
+      "depends": ["ui-styles", "ui-icons", "ai"]
     },
     "reader": {
       "file": "modules/reader/reader.v1.0.0.js",

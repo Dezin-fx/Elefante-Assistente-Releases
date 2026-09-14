@@ -25,7 +25,8 @@
 
       // Registra a implementação do serviço abstrato no Runtime
       runtime.registerService('ai', {
-        ask: (params) => this.askAI(params)
+        ask: (params) => this.askAI(params),
+        validateKey: (key) => this.validateApiKey(key)
       });
     },
 
@@ -88,6 +89,60 @@
         this.runtime.events.emit('ai:request:error', { error: err.message });
         throw err;
       }
+    },
+
+    // -------------------------------------------------------------
+    // VALIDAÇÃO DE API KEY
+    // -------------------------------------------------------------
+    // Consulta o endpoint /auth/key da OpenRouter, que apenas confirma
+    // se a chave é válida (não gasta créditos/tokens, ao contrário de /chat/completions).
+    // Retorna { valid: true, data } ou { valid: false, reason }.
+    validateApiKey(key) {
+      return new Promise((resolve) => {
+        if (!key || typeof key !== 'string' || !key.trim()) {
+          resolve({ valid: false, reason: 'Chave vazia.' });
+          return;
+        }
+
+        let timeoutId;
+
+        const finalizar = (resultado) => {
+          clearTimeout(timeoutId);
+          resolve(resultado);
+        };
+
+        timeoutId = setTimeout(() => {
+          finalizar({ valid: false, reason: 'Tempo limite excedido ao validar a chave (10s).' });
+        }, 10000);
+
+        _GM_xmlhttpRequest({
+          method: 'GET',
+          url: 'https://openrouter.ai/api/v1/auth/key',
+          headers: {
+            'Authorization': `Bearer ${key.trim()}`
+          },
+          onload: response => {
+            try {
+              // 401/403 = chave inválida/revogada. Qualquer 2xx = chave válida.
+              if (response.status === 401 || response.status === 403) {
+                finalizar({ valid: false, reason: 'Chave da API inválida ou revogada.' });
+                return;
+              }
+
+              if (response.status < 200 || response.status >= 300) {
+                finalizar({ valid: false, reason: `Erro ao validar a chave (HTTP ${response.status}).` });
+                return;
+              }
+
+              const data = JSON.parse(response.responseText);
+              finalizar({ valid: true, data: data?.data || data });
+            } catch (e) {
+              finalizar({ valid: false, reason: 'Resposta inesperada da API ao validar a chave.' });
+            }
+          },
+          onerror: () => finalizar({ valid: false, reason: 'Erro de conexão com a rede OpenRouter.' })
+        });
+      });
     },
 
     executeOpenRouterRequest({ apiKey, model, promptText }) {
